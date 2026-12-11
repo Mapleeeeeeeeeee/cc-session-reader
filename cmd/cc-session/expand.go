@@ -46,6 +46,7 @@ func runExpand(args []string, out io.Writer, errOut io.Writer, store parser.Stor
 	handbackReports := make(map[string]string)
 	taskCompletions := make(map[string]session.Event)
 	subagentReports, _ := reader.(session.SubagentReportReader)
+	persistedOutputs, _ := reader.(session.PersistedOutputReader)
 
 	for _, event := range events {
 		if event.Assistant != nil {
@@ -108,6 +109,14 @@ func runExpand(args []string, out io.Writer, errOut io.Writer, store parser.Stor
 			}
 		}
 		if hasResult {
+			if tu.Name == session.ToolBash && result.PersistedOutputPath != "" && persistedOutputs != nil {
+				output, err := persistedOutputs.ReadPersistedOutput(resolved.Path, result.PersistedOutputPath)
+				if err != nil {
+					fmt.Fprintf(errOut, "warning: could not read persisted Bash output for tool %s: %v\n", reqID, err)
+				} else {
+					result.Text = output
+				}
+			}
 			fmt.Fprintf(out, "Result (%s):\n", result.Status())
 			if result.Text != "" {
 				fmt.Fprintf(out, "%s\n", result.Text)

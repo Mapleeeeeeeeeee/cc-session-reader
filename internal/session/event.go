@@ -464,6 +464,8 @@ type ToolResult struct {
 	Success   bool
 	Text      string
 	RawName   string
+	// PersistedOutputPath is the file recorded by the harness when Text is only a Bash preview.
+	PersistedOutputPath string
 	// HandbackAgentID links an Agent launch or completion to a report delivered separately.
 	HandbackAgentID  string
 	IsHandbackNotice bool
