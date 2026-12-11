@@ -5,12 +5,14 @@ import (
 	"strings"
 )
 
+const taskNotificationOpen = "<task-notification>"
+
 // CompactTaskNotification strips XML boilerplate from task-notification
 // messages, keeping only the summary and result content. Returns the
 // compacted text and true, or ("", false) if the input is not a
 // task-notification.
 func CompactTaskNotification(text string) (string, bool) {
-	if !strings.Contains(text, "<task-notification>") {
+	if !strings.Contains(text, taskNotificationOpen) {
 		return "", false
 	}
 	summary := extractXMLTag(text, "summary")
@@ -26,6 +28,46 @@ func CompactTaskNotification(text string) (string, bool) {
 		b.WriteString(result)
 	}
 	return strings.TrimSpace(b.String()), true
+}
+
+// ParseTaskCompletion returns a final result when the notification identifies its tool call.
+func ParseTaskCompletion(text string) *ToolResult {
+	_, notification, ok := strings.Cut(text, taskNotificationOpen)
+	end := strings.LastIndex(notification, "</task-notification>")
+	if !ok || end < 0 {
+		return nil
+	}
+	fields, result, ok := strings.Cut(notification[:end], "<result>")
+	resultEnd := strings.LastIndex(result, "</result>")
+	if !ok || resultEnd < 0 {
+		return nil
+	}
+	toolUseID := extractXMLTag(fields, "tool-use-id")
+	status := extractXMLTag(fields, "status")
+	body := strings.TrimSpace(result[:resultEnd])
+	if toolUseID == "" || body == "" || (status != "completed" && status != "failed") {
+		return nil
+	}
+	return &ToolResult{
+		ToolUseID:       toolUseID,
+		Success:         status == "completed",
+		Text:            body,
+		HandbackAgentID: HandbackNoticeAgentID(body),
+	}
+}
+
+// HandbackNoticeAgentID identifies the agent whose report was delivered separately.
+func HandbackNoticeAgentID(text string) string {
+	firstLine, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
+	tail, ok := strings.CutPrefix(strings.TrimSpace(firstLine), `This agent's report was delivered to you as a message from "`)
+	if !ok {
+		return ""
+	}
+	agentID, ok := strings.CutSuffix(tail, `" (its SubagentHandback call). Read it there; it is not repeated here.`)
+	if !ok {
+		return ""
+	}
+	return agentID
 }
 
 // CompactStopHookGoal renders a Stop hook notice as "[goal] <condition>".

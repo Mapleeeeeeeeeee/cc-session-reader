@@ -44,6 +44,8 @@ func runExpand(args []string, out io.Writer, errOut io.Writer, store parser.Stor
 	toolUsesByShortID := make(map[string][]session.ToolUse)
 	toolResults := make(map[string]session.ToolResult)
 	handbackReports := make(map[string]string)
+	taskCompletions := make(map[string]session.Event)
+	subagentReports, _ := reader.(session.SubagentReportReader)
 
 	for _, event := range events {
 		if event.Assistant != nil {
@@ -58,6 +60,9 @@ func runExpand(args []string, out io.Writer, errOut io.Writer, store parser.Stor
 		if event.Noise != nil && event.Noise.HandbackReport != nil {
 			report := event.Noise.HandbackReport
 			handbackReports[report.AgentID] = report.Text
+		}
+		if event.TaskCompletion != nil {
+			taskCompletions[event.TaskCompletion.ToolUseID] = event
 		}
 	}
 
@@ -83,14 +88,29 @@ func runExpand(args []string, out io.Writer, errOut io.Writer, store parser.Stor
 		fmt.Fprintf(out, "Input:\n")
 		fmt.Fprintf(out, "  %s\n", tu.Input.MarshalNoEscape())
 
-		if result, ok := toolResults[tu.ID]; ok {
-			fmt.Fprintf(out, "Result (%s):\n", result.Status())
-			text := result.Text
-			if report := handbackReports[result.HandbackAgentID]; result.Success && report != "" {
-				text = report
+		result, hasResult := toolResults[tu.ID]
+		if report := handbackReports[result.HandbackAgentID]; result.Success && report != "" {
+			result.Text = report
+		} else if completion, ok := taskCompletions[tu.ID]; ok {
+			result, hasResult = *completion.TaskCompletion, true
+			if agentID := result.HandbackAgentID; agentID != "" {
+				report := handbackReports[agentID]
+				if report == "" && subagentReports != nil {
+					var err error
+					report, err = subagentReports.ReadSubagentReport(resolved.Path, agentID, completion.Timestamp)
+					if err != nil {
+						fmt.Fprintf(errOut, "warning: could not read subagent report for tool %s: %v\n", reqID, err)
+					}
+				}
+				if report != "" {
+					result.Text = report
+				}
 			}
-			if text != "" {
-				fmt.Fprintf(out, "%s\n", text)
+		}
+		if hasResult {
+			fmt.Fprintf(out, "Result (%s):\n", result.Status())
+			if result.Text != "" {
+				fmt.Fprintf(out, "%s\n", result.Text)
 			}
 		}
 		fmt.Fprintln(out)

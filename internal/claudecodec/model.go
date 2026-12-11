@@ -262,32 +262,48 @@ func (r rawToolUseResult) agentHandbackLink(toolName, text string) (agentID stri
 	if r.Status != "completed" {
 		return "", false
 	}
-	firstLine, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
-	notice := `This agent's report was delivered to you as a message from "` + r.AgentID + `" (its SubagentHandback call). Read it there; it is not repeated here.`
-	if strings.TrimSpace(firstLine) == notice {
+	if session.HandbackNoticeAgentID(text) == r.AgentID {
 		return r.AgentID, true
 	}
 	return "", false
 }
 
-func decodeHandbackReport(raw json.RawMessage) *session.HandbackReport {
-	var attachment struct {
-		Type   string `json:"type"`
-		Origin struct {
-			Kind               string `json:"kind"`
-			From               string `json:"from"`
-			Handback           bool   `json:"handback"`
-			HandbackReportText string `json:"handbackReportText"`
-		} `json:"origin"`
-	}
-	if len(raw) == 0 || json.Unmarshal(raw, &attachment) != nil {
+type rawQueuedCommand struct {
+	Type   string          `json:"type"`
+	Prompt json.RawMessage `json:"prompt"`
+	Origin struct {
+		Kind               string `json:"kind"`
+		From               string `json:"from"`
+		Handback           bool   `json:"handback"`
+		HandbackReportText string `json:"handbackReportText"`
+	} `json:"origin"`
+}
+
+func decodeQueuedCommand(raw json.RawMessage) *rawQueuedCommand {
+	var attachment rawQueuedCommand
+	if len(raw) == 0 || json.Unmarshal(raw, &attachment) != nil || attachment.Type != "queued_command" {
 		return nil
 	}
-	origin := attachment.Origin
-	if attachment.Type != "queued_command" || origin.Kind != "peer" || !origin.Handback || origin.From == "" || strings.TrimSpace(origin.HandbackReportText) == "" {
+	return &attachment
+}
+
+func (a rawQueuedCommand) handbackReport() *session.HandbackReport {
+	origin := a.Origin
+	if origin.Kind != "peer" || !origin.Handback || origin.From == "" || strings.TrimSpace(origin.HandbackReportText) == "" {
 		return nil
 	}
 	return &session.HandbackReport{AgentID: origin.From, Text: origin.HandbackReportText}
+}
+
+func (a rawQueuedCommand) taskCompletion() *session.ToolResult {
+	if a.Origin.Kind != "task-notification" {
+		return nil
+	}
+	var prompt string
+	if err := json.Unmarshal(a.Prompt, &prompt); err != nil {
+		return nil
+	}
+	return session.ParseTaskCompletion(prompt)
 }
 
 // rawPatchHunk is one hunk of toolUseResult.structuredPatch. Lines entries
