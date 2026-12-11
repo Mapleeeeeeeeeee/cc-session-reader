@@ -6,6 +6,11 @@ type TranscriptReader interface {
 	ReadAll(path string) ([]Event, error)
 }
 
+// SubagentReportReader retrieves the report delivered by an agent at the time of a task notification.
+type SubagentReportReader interface {
+	ReadSubagentReport(transcriptPath, agentID, notificationTime string) (string, error)
+}
+
 // HeaderInfo contains minimal session metadata extracted from transcript headers.
 type HeaderInfo struct {
 	// Timestamp is the transcript's first timestamp (session start).

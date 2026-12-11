@@ -58,6 +58,9 @@ type Event struct {
 	Tool      *ToolResult
 	Noise     *NoiseEvent
 	Discarded *DiscardedRecord
+
+	// TaskCompletion is the result reported separately from the tool's launch response.
+	TaskCompletion *ToolResult
 }
 
 type UserMessage struct {

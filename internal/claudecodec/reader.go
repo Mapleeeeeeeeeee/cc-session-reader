@@ -187,7 +187,10 @@ func parseLineWithToolCalls(line []byte, toolCalls map[string]toolCallInfo) (ses
 		event.Kind = session.EventNoise
 		event.Noise = &session.NoiseEvent{Text: raw.extractAllText()}
 		if raw.Type == "attachment" {
-			event.Noise.HandbackReport = decodeHandbackReport(raw.Attachment)
+			if queued := decodeQueuedCommand(raw.Attachment); queued != nil {
+				event.Noise.HandbackReport = queued.handbackReport()
+				event.TaskCompletion = queued.taskCompletion()
+			}
 		}
 		return event, true, nil
 	}
@@ -247,6 +250,9 @@ func parseLineWithToolCalls(line []byte, toolCalls map[string]toolCallInfo) (ses
 		// message reverts to a plain user message under its original text.
 		if session.IsHumanPromptSource(raw.PromptSource) && event.User.IsClassifiedAsHarness() {
 			event.User = &session.UserMessage{Text: text, PromptSource: raw.PromptSource}
+		}
+		if event.User.IsTaskNotification {
+			event.TaskCompletion = session.ParseTaskCompletion(text)
 		}
 		return event, true, nil
 	case "assistant":
