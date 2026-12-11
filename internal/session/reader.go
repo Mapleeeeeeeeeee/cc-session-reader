@@ -11,6 +11,11 @@ type SubagentReportReader interface {
 	ReadSubagentReport(transcriptPath, agentID, notificationTime string) (string, error)
 }
 
+// PersistedOutputReader retrieves Bash output saved alongside a session transcript.
+type PersistedOutputReader interface {
+	ReadPersistedOutput(transcriptPath, outputPath string) (string, error)
+}
+
 // HeaderInfo contains minimal session metadata extracted from transcript headers.
 type HeaderInfo struct {
 	// Timestamp is the transcript's first timestamp (session start).

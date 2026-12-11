@@ -230,14 +230,19 @@ func (e rawEntry) toToolResult(toolCalls map[string]toolCallInfo) session.ToolRe
 	cleanText := cleanCwdPaths(text, e.Cwd)
 	success := determineSuccess(result.Success, isError, cleanText)
 	handbackAgentID, isHandbackNotice := result.agentHandbackLink(toolCalls[toolUseID].Name, text)
+	var persistedOutputPath string
+	if name == session.ToolBash {
+		persistedOutputPath = result.PersistedOutputPath
+	}
 	return session.ToolResult{
-		ToolUseID:        toolUseID,
-		Success:          success,
-		Text:             cleanText,
-		RawName:          name,
-		HandbackAgentID:  handbackAgentID,
-		IsHandbackNotice: isHandbackNotice,
-		DiffStat:         diffStatFor(name, success, result),
+		ToolUseID:           toolUseID,
+		Success:             success,
+		Text:                cleanText,
+		RawName:             name,
+		PersistedOutputPath: persistedOutputPath,
+		HandbackAgentID:     handbackAgentID,
+		IsHandbackNotice:    isHandbackNotice,
+		DiffStat:            diffStatFor(name, success, result),
 	}
 }
 
@@ -245,11 +250,12 @@ type rawToolUseResult struct {
 	// Success is a pointer so an absent field (the common case for Bash and
 	// Read, see ADR-003) is distinguishable from an explicit false — nil means
 	// "no explicit signal", not "failed".
-	Success     *bool  `json:"success"`
-	CommandName string `json:"commandName"`
-	AgentType   string `json:"agentType"`
-	AgentID     string `json:"agentId"`
-	Status      string `json:"status"`
+	Success             *bool  `json:"success"`
+	CommandName         string `json:"commandName"`
+	AgentType           string `json:"agentType"`
+	AgentID             string `json:"agentId"`
+	Status              string `json:"status"`
+	PersistedOutputPath string `json:"persistedOutputPath"`
 
 	// StructuredPatch and Content feed the ADR-003 decision 3 diff summary.
 	// Edit carries a non-empty StructuredPatch; Write (new file) carries an
