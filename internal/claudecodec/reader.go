@@ -92,10 +92,8 @@ func ReadFile(path string, handle func(session.Event) error) error {
 	}
 	defer f.Close()
 
-	// toolCalls accumulates tool_use_id -> tool call info across the
-	// sequential read, scoped to this file. See parseLineWithToolCalls for why
-	// this state can't live inside the stateless public ParseLine.
 	toolCalls := map[string]toolCallInfo{}
+	queuedMessages := queuedUserMessages{}
 	reader := bufio.NewReader(f)
 	for {
 		line, readErr := reader.ReadBytes('\n')
@@ -111,7 +109,7 @@ func ReadFile(path string, handle func(session.Event) error) error {
 			}
 			continue
 		}
-		event, ok, parseErr := parseLineWithToolCalls(line, toolCalls)
+		event, ok, parseErr := parseTranscriptLine(line, toolCalls, queuedMessages)
 		if parseErr != nil {
 			return parseErr
 		}
@@ -139,7 +137,7 @@ func ReadAll(path string) ([]session.Event, error) {
 // ParseLine returns no event for a record the reader drops, including a
 // discarded record: those events exist only for ReadFile's callers.
 func ParseLine(line []byte) (session.Event, bool, error) {
-	event, ok, err := parseLineWithToolCalls(line, nil)
+	event, ok, err := parseTranscriptLine(line, nil, nil)
 	if event.Kind == session.EventDiscardedRecord {
 		return session.Event{}, false, err
 	}
@@ -157,7 +155,7 @@ type toolCallInfo struct {
 	SkillArgs string
 }
 
-// parseLineWithToolCalls is ParseLine's implementation, extended with the
+// parseTranscriptLine is ParseLine's implementation, extended with the
 // tool_use_id -> tool call info state ReadFile accumulates across a
 // sequential read. Real transcripts carry no commandName/agentType field on
 // Bash/Edit/Write/Read toolUseResults — the tool name only exists on the
@@ -168,7 +166,7 @@ type toolCallInfo struct {
 // ParseLine keeps its public, stateless single-line contract by passing
 // toolCalls=nil, under which both fall back to their text-based paths only,
 // same as before this fix.
-func parseLineWithToolCalls(line []byte, toolCalls map[string]toolCallInfo) (session.Event, bool, error) {
+func parseTranscriptLine(line []byte, toolCalls map[string]toolCallInfo, queuedMessages queuedUserMessages) (session.Event, bool, error) {
 	var raw rawEntry
 	if err := json.Unmarshal(line, &raw); err != nil {
 		return session.Event{}, false, fmt.Errorf("parse transcript line: %w", err)
@@ -184,13 +182,25 @@ func parseLineWithToolCalls(line []byte, toolCalls map[string]toolCallInfo) (ses
 	}
 
 	if noiseTypes[raw.Type] {
+		var queued *rawQueuedCommand
+		if raw.Type == "attachment" {
+			queued = decodeQueuedCommand(raw.Attachment)
+		}
+		if queued != nil {
+			if prompt := queued.humanPrompt(); strings.TrimSpace(prompt) != "" {
+				if queuedMessages.record(true, raw.UUID, queued.SourceUUID, queued.DeliveryID) {
+					return session.Event{}, false, nil
+				}
+				event.Kind = session.EventUserMessage
+				event.User = &session.UserMessage{Text: prompt, PromptSource: session.PromptSourceQueued}
+				return event, true, nil
+			}
+		}
 		event.Kind = session.EventNoise
 		event.Noise = &session.NoiseEvent{Text: raw.extractAllText()}
-		if raw.Type == "attachment" {
-			if queued := decodeQueuedCommand(raw.Attachment); queued != nil {
-				event.Noise.HandbackReport = queued.handbackReport()
-				event.TaskCompletion = queued.taskCompletion()
-			}
+		if queued != nil {
+			event.Noise.HandbackReport = queued.handbackReport()
+			event.TaskCompletion = queued.taskCompletion()
 		}
 		return event, true, nil
 	}
@@ -254,6 +264,9 @@ func parseLineWithToolCalls(line []byte, toolCalls map[string]toolCallInfo) (ses
 		if event.User.IsTaskNotification {
 			event.TaskCompletion = session.ParseTaskCompletion(text)
 		}
+		if !event.User.IsClassifiedAsHarness() && raw.PromptSource != session.PromptSourceSystem && queuedMessages.record(false, raw.UUID, raw.DeliveryID) {
+			return session.Event{}, false, nil
+		}
 		return event, true, nil
 	case "assistant":
 		if block, ok := raw.Message.advisorToolResultBlock(); ok {
@@ -286,6 +299,29 @@ func parseLineWithToolCalls(line []byte, toolCalls map[string]toolCallInfo) (ses
 	default:
 		return session.Event{}, false, nil
 	}
+}
+
+// queuedUserMessages tracks whether a message ID was seen on a queued attachment.
+type queuedUserMessages map[string]bool
+
+// record returns true when these IDs identify an already rendered queued message.
+func (messages queuedUserMessages) record(isQueued bool, ids ...string) bool {
+	if messages == nil {
+		return false
+	}
+	isDuplicate := false
+	// A record may use the same ID for more than one field.
+	for _, id := range ids {
+		if wasQueued, seen := messages[id]; seen && (isQueued || wasQueued) {
+			isDuplicate = true
+		}
+	}
+	for _, id := range ids {
+		if id != "" {
+			messages[id] = isQueued || messages[id]
+		}
+	}
+	return isDuplicate
 }
 
 // Codec implements session.TranscriptReader for Claude Code JSONL transcripts.
