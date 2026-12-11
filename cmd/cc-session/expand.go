@@ -43,6 +43,7 @@ func runExpand(args []string, out io.Writer, errOut io.Writer, store parser.Stor
 	// and refuse to guess, instead of silently returning the last one written.
 	toolUsesByShortID := make(map[string][]session.ToolUse)
 	toolResults := make(map[string]session.ToolResult)
+	handbackReports := make(map[string]string)
 
 	for _, event := range events {
 		if event.Assistant != nil {
@@ -53,6 +54,10 @@ func runExpand(args []string, out io.Writer, errOut io.Writer, store parser.Stor
 		}
 		if event.Tool != nil {
 			toolResults[event.Tool.ToolUseID] = *event.Tool
+		}
+		if event.Noise != nil && event.Noise.HandbackReport != nil {
+			report := event.Noise.HandbackReport
+			handbackReports[report.AgentID] = report.Text
 		}
 	}
 
@@ -80,8 +85,12 @@ func runExpand(args []string, out io.Writer, errOut io.Writer, store parser.Stor
 
 		if result, ok := toolResults[tu.ID]; ok {
 			fmt.Fprintf(out, "Result (%s):\n", result.Status())
-			if result.Text != "" {
-				fmt.Fprintf(out, "%s\n", result.Text)
+			text := result.Text
+			if report := handbackReports[result.HandbackAgentID]; result.Success && report != "" {
+				text = report
+			}
+			if text != "" {
+				fmt.Fprintf(out, "%s\n", text)
 			}
 		}
 		fmt.Fprintln(out)

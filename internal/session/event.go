@@ -461,6 +461,9 @@ type ToolResult struct {
 	Success   bool
 	Text      string
 	RawName   string
+	// HandbackAgentID links an Agent launch or completion to a report delivered separately.
+	HandbackAgentID  string
+	IsHandbackNotice bool
 
 	// DiffStat carries the parsed structuredPatch summary for a successful
 	// Edit/Write result (ADR-003 decision 3), computed by the codec from
@@ -514,6 +517,9 @@ const (
 // visually separable.
 func (r ToolResult) Summary() string {
 	if r.Success {
+		if r.IsHandbackNotice {
+			return ""
+		}
 		if diff := r.diffSummary(); diff != "" {
 			return diff
 		}
@@ -664,7 +670,13 @@ func firstMeaningfulLine(text string, maxRunes int, isNoise func(string) bool) s
 }
 
 type NoiseEvent struct {
-	Text string
+	Text           string
+	HandbackReport *HandbackReport
+}
+
+type HandbackReport struct {
+	AgentID string
+	Text    string
 }
 
 // DiscardedRecord describes a transcript record whose type is neither
