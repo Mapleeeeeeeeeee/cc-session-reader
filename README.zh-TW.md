@@ -14,7 +14,7 @@
 對話文字保留原文。多數工具呼叫縮成一行摘要，失敗的 Bash 呼叫會保留部分輸出。
 純靜態提取，不使用 LLM。
 
-用 Anthropic API 的 Claude Opus 5.5 計數，21 場 Claude Code 對話的 v2 輸出合計比原始紀錄**少用 71% 的 token**。各場節省 **39% 至 89%**。 [量測方式](docs/benchmark.md#transcript-token-reduction)
+用 Anthropic API 的 Claude Opus 5.5 計數，21 場 Claude Code 對話的精簡輸出合計比原始紀錄**少用 71% 的 token**，各場節省 **39% 至 89%**。另一批以工具輸入與輸出為主的對話，在本機量到的節省比例中位數是 **84%**。 [量測方式](docs/benchmark.md#transcript-token-reduction)
 
 ## 安裝
 

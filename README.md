@@ -14,7 +14,7 @@ A CLI tool that reads Claude Code session transcripts and emits a compact summar
 Conversation text is preserved. Most tool calls are summarized on one line, and failed Bash calls retain excerpts from the output.
 Purely static extraction — no LLM involved.
 
-In an evaluation of 21 Claude Code sessions, the v2 reader output used **71% fewer transcript tokens** in total, as counted by the Anthropic API for Claude Opus 5.5. Individual reductions ranged from **39% to 89%**. [Measurement details](docs/benchmark.md#transcript-token-reduction)
+Across 21 Claude Code sessions, the reader used **71% fewer transcript tokens** in total, as counted by the Anthropic API for Claude Opus 5.5. Individual reductions ranged from **39% to 89%**. In a separate local measurement, sessions dominated by tool output and input saved **84% at the median**. [Measurement details](docs/benchmark.md#transcript-token-reduction)
 
 ## Installation
 

@@ -7,15 +7,25 @@ Compares the input token cost of two scenarios after the Claude API prompt cache
 
 ## Transcript token reduction
 
-The v2 evaluation counted the transcript text before a selected compaction boundary and the default `cc-session read <id> -max-lines 0` output at that same boundary. Both were counted with the Anthropic token counting API using `claude-opus-5-5`. The totals exclude session setup overhead and any output retrieved later with `expand`.
+The API evaluation counted the transcript text before a selected compaction boundary and the default `cc-session read <id> -max-lines 0` output at that same boundary. Both were counted with the Anthropic token counting API using `claude-opus-5-5`. The totals exclude session setup overhead and any output retrieved later with `expand`.
 
-| Evaluation sample | Original transcript tokens | v2 reader output tokens | Reduction |
+| Evaluation sample | Original transcript tokens | Reader output tokens | Reduction |
 |-------------------|---------------------------:|------------------------:|----------:|
 | 13 baseline sessions | 2,802,951 | 834,972 | 70.2% |
 | 8 long sessions | 5,284,852 | 1,479,667 | 72.0% |
 | 21 sessions combined | 8,087,803 | 2,314,639 | 71.4% |
 
 The combined reduction is calculated from the token totals. Individual sessions ranged from 39.3% to 89.0%. The benchmark command below uses the live context recorded by Claude Code and includes the new session's setup overhead in `NewCtx`.
+
+### Local comparison before and after the output changes
+
+A separate sample covered 43 recent sessions with at least 20,000 original transcript tokens. Each session was measured at its first compaction boundary or at its end if it had never compacted. Both builds used the same transcripts and local `cl100k_base` token counting. Tool-heavy sessions had at least 75% of their transcript tokens in tool inputs and outputs.
+
+| Sample | Sessions | Tokens before | Tokens after | Median transcript reduction before | Median transcript reduction after |
+|--------|---------:|--------------:|-------------:|-----------------------------------:|----------------------------------:|
+| All sessions | 43 | 3,161,487 | 3,244,747 | 72.4% | 70.4% |
+| Tool-heavy sessions | 18 | 414,764 | 460,010 | 84.6% | 83.8% |
+| Remaining sessions | 25 | 2,746,723 | 2,784,737 | 58.6% | 57.5% |
 
 ## Quick Start
 
@@ -31,8 +41,7 @@ Note the `Last turn context` value. This is your session overhead (system prompt
 
 ### 2. Run the benchmark
 
-The benchmark uses Anthropic's token counting API for the compressed history,
-so `ANTHROPIC_API_KEY` or `anthropic_api_key_file` must be configured.
+The benchmark sends the filtered history to Anthropic's token counting API without an additional redaction step. API counting requires `ANTHROPIC_API_KEY` or `anthropic_api_key_file`. Use `--no-api` to estimate tokens locally.
 
 ```bash
 cc-session benchmark --overhead <your-number>
