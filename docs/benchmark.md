@@ -5,6 +5,18 @@ Compares the input token cost of two scenarios after the Claude API prompt cache
 - **Scenario A**: Stay in the original session. The entire context is re-cached on the first API call.
 - **Scenario B**: Open a new session, inject compressed history via cc-session, then continue working.
 
+## Transcript token reduction
+
+The v2 evaluation counted the transcript text before a selected compaction boundary and the default `cc-session read <id> -max-lines 0` output at that same boundary. Both were counted locally with `cl100k_base`. The totals exclude session setup overhead and any output retrieved later with `expand`.
+
+| Evaluation sample | Original transcript tokens | v2 reader output tokens | Reduction |
+|-------------------|---------------------------:|------------------------:|----------:|
+| 13 baseline sessions | 2,143,203 | 704,720 | 67.1% |
+| 8 long sessions | 4,146,022 | 1,258,835 | 69.6% |
+| 21 sessions combined | 6,289,225 | 1,963,555 | 68.8% |
+
+The combined reduction is calculated from the token totals. Individual sessions ranged from 34.2% to 88.9%. The benchmark command below uses the live context recorded by Claude Code and includes the new session's setup overhead in `NewCtx`.
+
 ## Quick Start
 
 ### 1. Measure your overhead (once)

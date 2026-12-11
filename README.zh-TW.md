@@ -11,11 +11,10 @@
 [English](README.md) | **繁體中文**
 
 讀取 Claude Code session 記錄，產出精簡摘要的 CLI 工具。
-每個 tool call 壓成一行摘要（tool name + 關鍵參數 + result 狀態），對話文字完整保留。
+對話文字保留原文。多數工具呼叫縮成一行摘要，失敗的 Bash 呼叫會保留部分輸出。
 純靜態提取，不使用 LLM。
 
-token reduction 視 session 組成而定：tool I/O 為主的 session 典型可達 **80–88%**；
-以大型 plan 文件或純對話為主的 session 較低（實測約 40–65%），因為使用者／assistant 文字會完整保留、不壓縮。
+以 21 場 Claude Code 對話評估，v2 的輸出合計比原始對話紀錄**少用 69% 的 token**。各場節省 **34% 至 89%**，幅度取決於對話文字和工具輸出的比例。 [量測方式](docs/benchmark.md#transcript-token-reduction)
 
 ## 安裝
 

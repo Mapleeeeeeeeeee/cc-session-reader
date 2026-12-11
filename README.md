@@ -11,11 +11,10 @@
 **English** | [繁體中文](README.zh-TW.md)
 
 A CLI tool that reads Claude Code session transcripts and emits a compact summary.
-Every tool call is collapsed into a single line (tool name + key arguments + result status), while conversation text is preserved in full.
+Conversation text is preserved. Most tool calls are summarized on one line, and failed Bash calls retain excerpts from the output.
 Purely static extraction — no LLM involved.
 
-Token reduction depends on what the session is made of: tool-I/O-heavy sessions typically reach **80–88%**;
-sessions dominated by large plan documents or plain conversation reduce less (measured around 40–65%), because user/assistant text is kept verbatim and never compressed.
+In an evaluation of 21 Claude Code sessions, the v2 reader output used **69% fewer transcript tokens** in total. Individual reductions ranged from **34% to 89%**, depending on how much of the session was conversation or tool output. [Measurement details](docs/benchmark.md#transcript-token-reduction)
 
 ## Installation
 
