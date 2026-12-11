@@ -7,15 +7,15 @@ Compares the input token cost of two scenarios after the Claude API prompt cache
 
 ## Transcript token reduction
 
-The v2 evaluation counted the transcript text before a selected compaction boundary and the default `cc-session read <id> -max-lines 0` output at that same boundary. Both were counted locally with `cl100k_base`. The totals exclude session setup overhead and any output retrieved later with `expand`.
+The v2 evaluation counted the transcript text before a selected compaction boundary and the default `cc-session read <id> -max-lines 0` output at that same boundary. Both were counted with the Anthropic token counting API using `claude-opus-5-5`. The totals exclude session setup overhead and any output retrieved later with `expand`.
 
 | Evaluation sample | Original transcript tokens | v2 reader output tokens | Reduction |
 |-------------------|---------------------------:|------------------------:|----------:|
-| 13 baseline sessions | 2,143,203 | 704,720 | 67.1% |
-| 8 long sessions | 4,146,022 | 1,258,835 | 69.6% |
-| 21 sessions combined | 6,289,225 | 1,963,555 | 68.8% |
+| 13 baseline sessions | 2,802,951 | 834,972 | 70.2% |
+| 8 long sessions | 5,284,852 | 1,479,667 | 72.0% |
+| 21 sessions combined | 8,087,803 | 2,314,639 | 71.4% |
 
-The combined reduction is calculated from the token totals. Individual sessions ranged from 34.2% to 88.9%. The benchmark command below uses the live context recorded by Claude Code and includes the new session's setup overhead in `NewCtx`.
+The combined reduction is calculated from the token totals. Individual sessions ranged from 39.3% to 89.0%. The benchmark command below uses the live context recorded by Claude Code and includes the new session's setup overhead in `NewCtx`.
 
 ## Quick Start
 
