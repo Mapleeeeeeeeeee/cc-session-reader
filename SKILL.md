@@ -2,7 +2,7 @@
 name: cc-session
 description: |
   用 cc-session CLI 讀取過去的 Claude Code session，取代直接讀 JSONL。
-  CLI 在 context 外過濾紀錄，保留對話原文並精簡工具輸出。節省的 token 視對話內容而定。
+  CLI 在 context 外完成過濾，原始 300K 壓到 30-50K，只保留對話和 tool call 一行摘要。
   使用者想回顧、引用、分析過去的對話時使用。
 argument-hint: "[list | inherit <id> | read <id> | context <id> | expand <id> <tool-id> | stats <id> | audit <id> | usage]"
 allowed-tools:
