@@ -186,6 +186,9 @@ func parseLineWithToolCalls(line []byte, toolCalls map[string]toolCallInfo) (ses
 	if noiseTypes[raw.Type] {
 		event.Kind = session.EventNoise
 		event.Noise = &session.NoiseEvent{Text: raw.extractAllText()}
+		if raw.Type == "attachment" {
+			event.Noise.HandbackReport = decodeHandbackReport(raw.Attachment)
+		}
 		return event, true, nil
 	}
 

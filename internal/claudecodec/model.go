@@ -43,6 +43,7 @@ type rawEntry struct {
 	Timestamp     string          `json:"timestamp"`
 	Message       *rawMessage     `json:"message"`
 	ToolUseResult json.RawMessage `json:"toolUseResult"`
+	Attachment    json.RawMessage `json:"attachment"`
 	Cwd           string          `json:"cwd"`
 
 	// SourceToolUseID, together with IsMeta, identifies a harness-injected
@@ -222,12 +223,15 @@ func (e rawEntry) toToolResult(toolCalls map[string]toolCallInfo) session.ToolRe
 	}
 	cleanText := cleanCwdPaths(text, e.Cwd)
 	success := determineSuccess(result.Success, isError, cleanText)
+	handbackAgentID, isHandbackNotice := result.agentHandbackLink(toolCalls[toolUseID].Name, text)
 	return session.ToolResult{
-		ToolUseID: toolUseID,
-		Success:   success,
-		Text:      cleanText,
-		RawName:   name,
-		DiffStat:  diffStatFor(name, success, result),
+		ToolUseID:        toolUseID,
+		Success:          success,
+		Text:             cleanText,
+		RawName:          name,
+		HandbackAgentID:  handbackAgentID,
+		IsHandbackNotice: isHandbackNotice,
+		DiffStat:         diffStatFor(name, success, result),
 	}
 }
 
@@ -238,12 +242,52 @@ type rawToolUseResult struct {
 	Success     *bool  `json:"success"`
 	CommandName string `json:"commandName"`
 	AgentType   string `json:"agentType"`
+	AgentID     string `json:"agentId"`
+	Status      string `json:"status"`
 
 	// StructuredPatch and Content feed the ADR-003 decision 3 diff summary.
 	// Edit carries a non-empty StructuredPatch; Write (new file) carries an
 	// empty StructuredPatch plus Content holding the file body.
 	StructuredPatch []rawPatchHunk `json:"structuredPatch"`
 	Content         *string        `json:"content"`
+}
+
+func (r rawToolUseResult) agentHandbackLink(toolName, text string) (agentID string, isNotice bool) {
+	if toolName != session.ToolAgent || r.AgentID == "" {
+		return "", false
+	}
+	if r.Status == "async_launched" {
+		return r.AgentID, false
+	}
+	if r.Status != "completed" {
+		return "", false
+	}
+	firstLine, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
+	notice := `This agent's report was delivered to you as a message from "` + r.AgentID + `" (its SubagentHandback call). Read it there; it is not repeated here.`
+	if strings.TrimSpace(firstLine) == notice {
+		return r.AgentID, true
+	}
+	return "", false
+}
+
+func decodeHandbackReport(raw json.RawMessage) *session.HandbackReport {
+	var attachment struct {
+		Type   string `json:"type"`
+		Origin struct {
+			Kind               string `json:"kind"`
+			From               string `json:"from"`
+			Handback           bool   `json:"handback"`
+			HandbackReportText string `json:"handbackReportText"`
+		} `json:"origin"`
+	}
+	if len(raw) == 0 || json.Unmarshal(raw, &attachment) != nil {
+		return nil
+	}
+	origin := attachment.Origin
+	if attachment.Type != "queued_command" || origin.Kind != "peer" || !origin.Handback || origin.From == "" || strings.TrimSpace(origin.HandbackReportText) == "" {
+		return nil
+	}
+	return &session.HandbackReport{AgentID: origin.From, Text: origin.HandbackReportText}
 }
 
 // rawPatchHunk is one hunk of toolUseResult.structuredPatch. Lines entries
