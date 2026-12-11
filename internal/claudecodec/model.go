@@ -41,6 +41,8 @@ type rawEntry struct {
 	Type          string          `json:"type"`
 	Subtype       string          `json:"subtype"`
 	Timestamp     string          `json:"timestamp"`
+	UUID          string          `json:"uuid"`
+	DeliveryID    string          `json:"deliveryId"`
 	Message       *rawMessage     `json:"message"`
 	ToolUseResult json.RawMessage `json:"toolUseResult"`
 	Attachment    json.RawMessage `json:"attachment"`
@@ -107,19 +109,23 @@ func (m *rawMessage) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	m.Role = aux.Role
-	m.Content = aux.Content
 	m.Usage = aux.Usage
-	if len(aux.Content) == 0 {
-		return nil
-	}
-	if err := json.Unmarshal(aux.Content, &m.TextContent); err == nil {
-		return nil
-	}
-	if err := json.Unmarshal(aux.Content, &m.Blocks); err == nil {
-		return nil
-	}
-	m.RawContent = marshalNoEscape(aux.Content)
+	m.decodeContent(aux.Content)
 	return nil
+}
+
+func (m *rawMessage) decodeContent(content json.RawMessage) {
+	m.Content = content
+	if len(content) == 0 {
+		return
+	}
+	if err := json.Unmarshal(content, &m.TextContent); err == nil {
+		return
+	}
+	if err := json.Unmarshal(content, &m.Blocks); err == nil {
+		return
+	}
+	m.RawContent = marshalNoEscape(content)
 }
 
 func (m rawMessage) Text() string {
@@ -269,9 +275,13 @@ func (r rawToolUseResult) agentHandbackLink(toolName, text string) (agentID stri
 }
 
 type rawQueuedCommand struct {
-	Type   string          `json:"type"`
-	Prompt json.RawMessage `json:"prompt"`
-	Origin struct {
+	Type        string          `json:"type"`
+	Prompt      json.RawMessage `json:"prompt"`
+	CommandMode string          `json:"commandMode"`
+	HumanTurn   bool            `json:"humanTurn"`
+	SourceUUID  string          `json:"source_uuid"`
+	DeliveryID  string          `json:"delivery_id"`
+	Origin      struct {
 		Kind               string `json:"kind"`
 		From               string `json:"from"`
 		Handback           bool   `json:"handback"`
@@ -304,6 +314,18 @@ func (a rawQueuedCommand) taskCompletion() *session.ToolResult {
 		return nil
 	}
 	return session.ParseTaskCompletion(prompt)
+}
+
+func (a rawQueuedCommand) humanPrompt() string {
+	if a.Origin.Kind != "human" || !a.HumanTurn || a.CommandMode != "prompt" {
+		return ""
+	}
+	var message rawMessage
+	message.decodeContent(a.Prompt)
+	if message.RawContent != "" {
+		return ""
+	}
+	return message.Text()
 }
 
 // rawPatchHunk is one hunk of toolUseResult.structuredPatch. Lines entries
