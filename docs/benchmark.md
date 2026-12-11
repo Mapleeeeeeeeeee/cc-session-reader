@@ -27,6 +27,8 @@ A separate sample covered 43 recent sessions with at least 20,000 original trans
 | Tool-heavy sessions | 18 | 414,764 | 460,010 | 84.6% | 83.8% |
 | Remaining sessions | 25 | 2,746,723 | 2,784,737 | 58.6% | 57.5% |
 
+After the output changes, the remaining 25 sessions ranged from −0.01% to 78.5% reduction before rounding. The lower end represents a slight increase in output tokens.
+
 ## Quick Start
 
 ### 1. Measure your overhead (once)
