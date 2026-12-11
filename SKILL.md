@@ -53,11 +53,12 @@ inherit 記住讀取進度，重複呼叫同一個命令即自動翻頁：
 - 角色標籤四種：`user:` 是人打的、`assistant:` 是 Claude 的回應、`harness:` 是 Claude Code 自己塞進對話的訊息
   （stop hook 目標、背景任務完成通知、壓縮續接摘要、中斷標記等），不是使用者說的話；
   `user (sdk):` 是透過 SDK 或 `claude -p` 程式化送入的訊息，不是人手打的，但在對話裡仍站在使用者的位置
-- tool 摘要行只在失敗時標 `FAILED`，成功不另標記；Bash 行帶 `| <程式名 子命令>` 讓讀者知道實際跑了什麼
+- 一般的 `user:` 與 `assistant:` 對話文字會保留原文。工具呼叫與回傳內容通常折疊成單行摘要，Bash 行會另外顯示指令片段。
+- `FAILED` 標記原紀錄中的工具失敗，成功回傳沒有額外標記。摘要只呈現部分工具輸出，行尾因此可能停在冒號或半句。
 - 當 session 內有 `cc-session inherit/read/context` 呼叫時，連續的同 session 呼叫會被壓成一行：
   `(cc-session#Y1dg: inherited session 16d06326 here, 1320 lines omitted)`
 - 舊 session 裡的 `cc-session inject`（改名前的舊命令名）也會比照壓成一行，維持 `injected session X here` 的措辭
-- tool ID（`#Y1dg`）保留，可用 `cc-session expand` 查看原始內容
+- 接續對話時，已保留的原文和工具摘要若足以回答當前問題，就可以直接引用。需要摘要省略的細節時，可用 `cc-session expand <id> <tool-id>` 查看當時的工具紀錄。需要確認檔案或環境的現況時，再查目前狀態。
 - `-verbose-bash` 會跳過此壓縮，顯示完整 Bash 輸出
 
 ## 回饋
