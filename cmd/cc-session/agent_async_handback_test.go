@@ -10,6 +10,7 @@ import (
 	"github.com/Mapleeeeeeeeeee/cc-session-reader/internal/parser"
 )
 
+// Regression: Expanding a completed background Agent returned its launch acknowledgment.
 func TestAgentHandback_GivenBackgroundAgent_WhenExpanded_ThenShowsReportIfDelivered(t *testing.T) {
 	const (
 		sessionID = "12345678-1234-1234-1234-123456789abc"

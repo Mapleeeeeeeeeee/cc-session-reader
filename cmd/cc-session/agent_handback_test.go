@@ -10,6 +10,7 @@ import (
 	"github.com/Mapleeeeeeeeeee/cc-session-reader/internal/parser"
 )
 
+// Regression: A forwarded Agent report was hidden behind a notice that expand could not follow.
 func TestAgentHandback_GivenDeliveredReport_WhenReadAndExpanded_ThenUsesOriginalToolID(t *testing.T) {
 	const (
 		sessionID = "12345678-1234-1234-1234-123456789abc"
