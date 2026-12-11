@@ -14,7 +14,7 @@ A CLI tool that reads Claude Code session transcripts and emits a compact summar
 Conversation text is preserved. Most tool calls are summarized on one line, and failed Bash calls retain excerpts from the output.
 Purely static extraction — no LLM involved.
 
-Token savings depend on the session's composition. In a local measurement, 18 sessions dominated by tool inputs and outputs saved **84% at the median**. The remaining 25 sessions saved about **0–79%**, with a median of **58%**. Conversation and long plans written in messages are kept verbatim, so transcripts with more of that text tend to save less.
+Token savings depend on the session's composition. In a local benchmark of 43 sessions, the 18 sessions with at least 75% of their original tokens in tool inputs and outputs saved **84% at the median**. The 17 sessions with 25% to under 75% saved **64% at the median**. The eight sessions below 25% saw almost no reduction because conversation text and plans written in messages are kept verbatim.
 
 Across a separate set of 21 Claude Code sessions, the reader used **71% fewer transcript tokens** in total, as counted by the Anthropic API for Claude Opus 5.5. Individual reductions ranged from **39% to 89%**. [Measurement details](docs/benchmark.md#transcript-token-reduction)
 

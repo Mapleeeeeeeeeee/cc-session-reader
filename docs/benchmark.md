@@ -19,15 +19,16 @@ The combined reduction is calculated from the token totals. Individual sessions 
 
 ### Local comparison before and after the output changes
 
-A separate sample covered 43 recent sessions with at least 20,000 original transcript tokens. Each session was measured at its first compaction boundary or at its end if it had never compacted. Both builds used the same transcripts and local `cl100k_base` token counting. Tool-heavy sessions had at least 75% of their transcript tokens in tool inputs and outputs.
+A separate sample covered 43 recent sessions with at least 20,000 original transcript tokens. Each session was measured at its first compaction boundary or at its end if it had never compacted. Both builds read the same frozen inputs and used local `cl100k_base` token counting. The groups below use the share of original transcript tokens in tool inputs and outputs.
 
 | Sample | Sessions | Tokens before | Tokens after | Median transcript reduction before | Median transcript reduction after |
 |--------|---------:|--------------:|-------------:|-----------------------------------:|----------------------------------:|
 | All sessions | 43 | 3,161,487 | 3,244,747 | 72.4% | 70.4% |
-| Tool-heavy sessions | 18 | 414,764 | 460,010 | 84.6% | 83.8% |
-| Remaining sessions | 25 | 2,746,723 | 2,784,737 | 58.6% | 57.5% |
+| At least 75% tool I/O | 18 | 414,764 | 460,010 | 84.6% | 83.8% |
+| 25% to under 75% tool I/O | 17 | 844,202 | 882,216 | 66.4% | 64.4% |
+| Under 25% tool I/O | 8 | 1,902,521 | 1,902,521 | −0.01% | −0.01% |
 
-After the output changes, the remaining 25 sessions ranged from −0.01% to 78.5% reduction before rounding. The lower end represents a slight increase in output tokens.
+The output changes added 83,260 tokens across the sample. The eight sessions below 25% had slightly longer output than the original transcript text under either build.
 
 ## Quick Start
 
