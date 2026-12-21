@@ -72,18 +72,29 @@ func TestCommandVerb_GivenScaffoldedCommand_WhenExtracted_ThenNamesTheRealProgra
 	}
 }
 
-func TestSummarizeToolUse_GivenBashWithDescription_WhenSummarized_ThenCarriesBothDescriptionAndVerb(t *testing.T) {
+func TestSummarizeToolUse_GivenBashWithDescription_WhenSummarized_ThenCarriesCommandIndex(t *testing.T) {
 	input := session.ToolInput{Raw: map[string]any{
 		"description": "查 PR #407 狀態與 CI",
 		"command":     "cd /Users/maple/Desktop/nccu-toolkit && gh pr view 407 --json state",
 	}}
 
-	if got, want := SummarizeToolUse("Bash", input, ""), "[Bash] 查 PR #407 狀態與 CI | gh pr"; got != want {
+	if got, want := SummarizeToolUse("Bash", input, ""), "[Bash] 查 PR #407 狀態與 CI | gh pr view 407 --json state"; got != want {
 		t.Errorf("SummarizeToolUse() = %q, want %q", got, want)
 	}
 }
 
-// When the command is nothing but scaffolding there is no verb to add, and
+func TestCommandSummary_GivenQuotedAlternationAndChainedCommands_ThenPreservesTargets(t *testing.T) {
+	cmd := `pwd && grep -n "coming\|敬請期待" src/app.tsx && cat /Users/maple/Desktop/nccu-toolkit/.claude/worktrees/.port-registry`
+	got := commandSummary(cmd, "")
+	if !strings.Contains(got, `"coming\|敬請期待"`) {
+		t.Fatalf("quoted alternation was split unexpectedly: %q", got)
+	}
+	if !strings.Contains(got, "nccu-toolkit/…/worktrees/.port-registry") {
+		t.Fatalf("expected Desktop repo path preserved in summary, got: %q", got)
+	}
+}
+
+// When the command is nothing but scaffolding there is no summary to add, and
 // the summary must not end in a dangling separator.
 func TestSummarizeToolUse_GivenBashWhoseCommandIsAllScaffolding_WhenSummarized_ThenOmitsTheSeparator(t *testing.T) {
 	input := session.ToolInput{Raw: map[string]any{
@@ -96,15 +107,15 @@ func TestSummarizeToolUse_GivenBashWhoseCommandIsAllScaffolding_WhenSummarized_T
 	}
 }
 
-func TestSummarizeToolUse_GivenBashWithLongVerb_WhenSummarized_ThenTruncatesToTheVerbBudget(t *testing.T) {
+func TestSummarizeToolUse_GivenBashWithLongCommand_WhenSummarized_ThenTruncatesToSummaryBudget(t *testing.T) {
 	input := session.ToolInput{Raw: map[string]any{
 		"description": "跑覆蓋率",
-		"command":     "npx " + strings.Repeat("v", 60),
+		"command":     "npx " + strings.Repeat("v", 120),
 	}}
 
 	got := SummarizeToolUse("Bash", input, "")
-	verb := strings.TrimPrefix(got, "[Bash] 跑覆蓋率 | ")
-	if len([]rune(verb)) != maxVerbLen {
-		t.Errorf("verb %q has %d runes, want %d", verb, len([]rune(verb)), maxVerbLen)
+	summary := strings.TrimPrefix(got, "[Bash] 跑覆蓋率 | ")
+	if len([]rune(summary)) != maxCommandSummaryLen {
+		t.Errorf("summary %q has %d runes, want %d", summary, len([]rune(summary)), maxCommandSummaryLen)
 	}
 }

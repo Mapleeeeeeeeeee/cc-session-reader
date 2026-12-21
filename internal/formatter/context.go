@@ -80,6 +80,7 @@ func renderContextEvents(events []session.Event, agentIDs map[string]bool, opts 
 
 		case session.EventToolResult:
 			if event.User != nil && event.User.IsAnswer {
+				condenseAnsweredQuestion(&pendingTools, event.Tool)
 				flush()
 				fmt.Fprintf(out, "U (answer): %s\n\n", event.User.Text)
 				continue

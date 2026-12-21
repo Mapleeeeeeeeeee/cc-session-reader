@@ -414,8 +414,39 @@ func TestReadAll_GivenReadToolResultWithoutCommandName_ThenBareOkSuppressionAppl
 
 func TestParseLine_UserAnswer(t *testing.T) {
 	event := parseLine(t, `{"type":"user","toolUseResult":{"success":true},"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tool-3","content":"User has answered your questions: ship it"}]}}`)
-	if event.User == nil || !event.User.IsAnswer || event.User.Text != "User has answered your questions: ship it" {
+	if event.User == nil || !event.User.IsAnswer || event.User.Text != "ship it" {
 		t.Fatalf("user answer = %#v", event.User)
+	}
+}
+
+func TestReadAll_AskUserQuestionStructuredAndNotes(t *testing.T) {
+	// Regression: "The user answered:" (custom free-text / notes) was previously
+	// missed by prefix matching and truncated at 80 runes as a regular tool result.
+	dir := t.TempDir()
+	path := filepath.Join(dir, "ask.jsonl")
+	lines := strings.Join([]string{
+		`{"type":"assistant","timestamp":"2026-05-28T00:00:00Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"ask-1","name":"AskUserQuestion","input":{"questions":[{"question":"Which mode?"},{"question":"Add note?"}]}}]}}`,
+		`{"type":"user","timestamp":"2026-05-28T00:00:01Z","toolUseResult":{"questions":[{"question":"Which mode?"},{"question":"Add note?"}],"answers":{"Which mode?":"custom mode"},"annotations":{"Add note?":{"notes":"keep it simple"}}},"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"ask-1","content":"The user answered: \"Which mode?\"=\"custom mode\", \"Add note?\"=(no option selected) notes: keep it simple. Read the answers carefully — they may request clarification, changes, or that you not proceed — and follow what they actually say."}]}}`,
+		`{"type":"assistant","timestamp":"2026-05-28T00:00:02Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"ask-2","name":"AskUserQuestion","input":{"questions":[{"question":"Proceed?"}]}}]}}`,
+		`{"type":"user","timestamp":"2026-05-28T00:00:03Z","toolUseResult":"User rejected tool use","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"ask-2","content":"The user did not answer the questions."}]}}`,
+	}, "\n")
+	if err := os.WriteFile(path, []byte(lines+"\n"), 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	events, err := ReadAll(path)
+	if err != nil {
+		t.Fatalf("ReadAll: %v", err)
+	}
+	if len(events) < 4 {
+		t.Fatalf("got %d events, want 4", len(events))
+	}
+	ans := events[1].User
+	wantAns := "Q1: Which mode? -> custom mode\nQ2: Add note? -> (未選選項) (note: keep it simple)"
+	if ans == nil || !ans.IsAnswer || ans.Text != wantAns {
+		t.Fatalf("structured answer = %#v, want %q", ans, wantAns)
+	}
+	if events[3].User != nil && events[3].User.IsAnswer {
+		t.Fatalf("declined AskUserQuestion must not be marked IsAnswer: %#v", events[3].User)
 	}
 }
 

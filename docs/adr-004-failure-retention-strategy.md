@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed — implementation deliberately deferred. Current behavior (ADR-003: single meaningful error line, ~200 runes) stays in place. This document records the investigation, fleet data, and adversarial review so a future revision starts from evidence instead of re-deriving it.
+Accepted — implemented for Bash failures (1,500-rune budget with head+tail truncation when longer) in `internal/formatter/render.go` (`formatBashResultTail`), triggered by empirical blind-probe failures in `cc-session-eval` (`0c3dd1d4`, `a11ac202`, `b696001e`, `e7cdda12`) where the 200-rune single-line excerpt hid multi-line root causes.
 
 ## Context
 

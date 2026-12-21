@@ -504,11 +504,10 @@ func (r ToolResult) Status() string {
 }
 
 const (
-	// successExcerptMaxRunes bounds the one-line summary shown after a
-	// successful result, where the reader mainly wants a glance, not detail.
-	successExcerptMaxRunes = 80
-	// failureExcerptMaxRunes is wider than the success budget (ADR-003):
-	// errors are the content least safe to drop from the compact summary.
+	// successExcerptMaxRunes aligns the single-line summary budget with failure
+	// excerpts (200 runes covers >92% of real first lines without multi-line bloat).
+	successExcerptMaxRunes = 200
+	// failureExcerptMaxRunes is the single-line fallback budget.
 	failureExcerptMaxRunes = 200
 )
 
@@ -529,7 +528,16 @@ func (r ToolResult) Summary() string {
 			return diff
 		}
 		switch r.RawName {
-		case ToolRead, ToolWrite, ToolEdit, ToolAgent:
+		case ToolRead, ToolWrite, ToolEdit:
+			return ""
+		case ToolAgent:
+			trimmed := strings.TrimSpace(r.Text)
+			if strings.HasPrefix(trimmed, "Spawned successfully.") || strings.HasPrefix(trimmed, "Async agent launched successfully.") {
+				return ""
+			}
+			if excerpt := firstMeaningfulSuccessLine(r.Text, failureExcerptMaxRunes); excerpt != "" {
+				return fmt.Sprintf(" -> %s", excerpt)
+			}
 			return ""
 		}
 		if excerpt := firstMeaningfulSuccessLine(r.Text, successExcerptMaxRunes); excerpt != "" {

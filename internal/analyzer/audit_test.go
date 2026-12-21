@@ -93,7 +93,7 @@ func TestComputeAudit_GivenSuccessfulToolResults_ThenBucketedByToolFamily(t *tes
 		{"Read collapses to bare ok", session.ToolRead, BucketSuccessReadFile, ""},
 		{"Write collapses to bare ok", session.ToolWrite, BucketSuccessReadFile, ""},
 		{"Edit collapses to bare ok", session.ToolEdit, BucketSuccessReadFile, ""},
-		{"Agent collapses to bare ok", session.ToolAgent, BucketSuccessAgent, ""},
+		{"Agent keeps first-line excerpt", session.ToolAgent, BucketSuccessAgent, " -> " + firstLine},
 		{"Bash keeps a first-line excerpt", session.ToolBash, BucketSuccessBash, " -> " + firstLine},
 		{"Grep (other) keeps a first-line excerpt", "Grep", BucketSuccessOther, " -> " + firstLine},
 	}

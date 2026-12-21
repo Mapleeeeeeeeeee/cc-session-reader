@@ -38,8 +38,28 @@ func CleanPath(path string, cwd string) string {
 		}
 	}
 	parts := strings.Split(filepath.ToSlash(path), "/")
-	if len(parts) >= 2 {
-		return strings.Join(parts[len(parts)-2:], "/")
+	if len(parts) >= 5 && parts[1] == "Users" && parts[3] == "Desktop" {
+		if len(parts) > 7 {
+			return parts[4] + "/…/" + strings.Join(parts[len(parts)-2:], "/")
+		}
+		return strings.Join(parts[4:], "/")
+	}
+	if len(parts) >= 5 && parts[1] == "Users" {
+		// Preserve the project/directory directly under $HOME without exposing the OS username.
+		if len(parts) > 6 {
+			return parts[3] + "/…/" + strings.Join(parts[len(parts)-2:], "/")
+		}
+		return strings.Join(parts[3:], "/")
+	}
+	if len(parts) >= 3 {
+		nonEmpty := parts
+		if nonEmpty[0] == "" {
+			nonEmpty = nonEmpty[1:]
+		}
+		if len(nonEmpty) >= 3 {
+			return strings.Join(nonEmpty[len(nonEmpty)-3:], "/")
+		}
+		return strings.Join(nonEmpty, "/")
 	}
 	return path
 }
@@ -51,8 +71,8 @@ func SummarizeToolUse(name string, inp session.ToolInput, cwd string) string {
 		cmd := inp.String("command")
 		desc := inp.String("description")
 		if desc != "" {
-			if verb := commandVerb(cmd); verb != "" {
-				return fmt.Sprintf("[Bash] %s | %s", desc, session.Truncate(verb, maxVerbLen))
+			if summary := commandSummary(cmd, cwd); summary != "" {
+				return fmt.Sprintf("[Bash] %s | %s", desc, summary)
 			}
 			return fmt.Sprintf("[Bash] %s", desc)
 		}

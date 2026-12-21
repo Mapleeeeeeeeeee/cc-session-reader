@@ -5,6 +5,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/Mapleeeeeeeeeee/cc-session-reader/internal/session"
 	"github.com/Mapleeeeeeeeeee/cc-session-reader/internal/summarizer"
@@ -270,6 +271,40 @@ func applyInjectResult(pt *pendingTool, result *session.ToolResult) {
 	}
 }
 
+// ADR-004 failure retention budget: 1,500 runes covers ~91-92% of real failed
+// Bash calls in full; longer failures keep head + tail within the budget.
+const adr004FailureMaxRunes = 1500
+
+func formatBashResultTail(result *session.ToolResult, opts FormatOptions) string {
+	if opts.VerboseBash {
+		return formatVerboseBashResult(result)
+	}
+	if result.Success {
+		return result.Summary()
+	}
+	text := strings.TrimSpace(result.Text)
+	if text == "" {
+		return result.Summary()
+	}
+	lines := strings.Split(text, "\n")
+	if len(lines) == 1 && utf8.RuneCountInString(text) <= 200 {
+		return result.Summary()
+	}
+	if utf8.RuneCountInString(text) <= adr004FailureMaxRunes {
+		return fmt.Sprintf(" -> %s:\n%s", result.Status(), indentBlock(text, "    "))
+	}
+	headEnd := min(6, len(lines)/2)
+	tailStart := max(headEnd, len(lines)-12)
+	kept := append([]string{}, lines[:headEnd]...)
+	kept = append(kept, fmt.Sprintf("... (%d lines omitted)", tailStart-headEnd))
+	kept = append(kept, lines[tailStart:]...)
+	bounded := strings.Join(kept, "\n")
+	if runes := []rune(bounded); len(runes) > adr004FailureMaxRunes {
+		bounded = "…" + string(runes[len(runes)-adr004FailureMaxRunes:])
+	}
+	return fmt.Sprintf(" -> %s:\n%s", result.Status(), indentBlock(bounded, "    "))
+}
+
 func appendToolResult(result *session.ToolResult, pendingTools *[]pendingTool, opts FormatOptions) {
 	if result.ToolUseID != "" {
 		for i := range *pendingTools {
@@ -278,8 +313,8 @@ func appendToolResult(result *session.ToolResult, pendingTools *[]pendingTool, o
 				applyInjectResult(pt, result)
 				pt.resultReceived = true
 				pt.resultSuccess = result.Success
-				if opts.VerboseBash && pt.name == session.ToolBash {
-					pt.summary += formatVerboseBashResult(result)
+				if pt.name == session.ToolBash {
+					pt.summary += formatBashResultTail(result, opts)
 					return
 				}
 				pt.summary += result.Summary()
@@ -292,8 +327,8 @@ func appendToolResult(result *session.ToolResult, pendingTools *[]pendingTool, o
 		applyInjectResult(last, result)
 		last.resultReceived = true
 		last.resultSuccess = result.Success
-		if opts.VerboseBash && last.name == session.ToolBash {
-			last.summary += formatVerboseBashResult(result)
+		if last.name == session.ToolBash {
+			last.summary += formatBashResultTail(result, opts)
 			return
 		}
 		last.summary += result.Summary()
@@ -304,8 +339,8 @@ func appendToolResult(result *session.ToolResult, pendingTools *[]pendingTool, o
 		name = "ToolResult"
 	}
 	summary := fmt.Sprintf("[%s]%s", name, result.Summary())
-	if opts.VerboseBash && name == session.ToolBash {
-		summary = fmt.Sprintf("[%s]%s", name, formatVerboseBashResult(result))
+	if name == session.ToolBash {
+		summary = fmt.Sprintf("[%s]%s", name, formatBashResultTail(result, opts))
 	}
 	*pendingTools = append(*pendingTools, pendingTool{
 		summary:        summary,

@@ -284,7 +284,7 @@ func TestFormatRead_GivenRetryCommandExtendedWithTrailingArgs_ThenStillCollapses
 	}
 	got := out.String()
 
-	want := "[Bash#ol-2] Run tests | npm test -> FAILED ×2: Error: connection refused"
+	want := "[Bash#ol-2] Run tests | npm test -- --seed=42 -> FAILED ×2: Error: connection refused"
 	if !strings.Contains(got, want) {
 		t.Fatalf("expected collapsed retry-loop line\nwant substring: %q\ngot:\n%s", want, got)
 	}
@@ -369,7 +369,7 @@ func TestFormatRead_GivenConsecutiveReadsOfSameFile_ThenCollapsesIntoReadCountLi
 	}
 	got := out.String()
 
-	want := "[Read#ol-3 ×3] src/main.go"
+	want := "[Read#ol-3 ×3] repo/src/main.go"
 	if !strings.Contains(got, want) {
 		t.Fatalf("expected collapsed same-file-read line\nwant substring: %q\ngot:\n%s", want, got)
 	}
