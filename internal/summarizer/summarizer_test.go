@@ -20,7 +20,7 @@ func TestSummarizeToolUse_Bash(t *testing.T) {
 		{
 			name: "with description",
 			inp:  toolInput(map[string]any{"command": "ls -la /some/path", "description": "List files in directory"}),
-			want: "[Bash] List files in directory | ls -la",
+			want: "[Bash] List files in directory | ls -la /some/path",
 		},
 		{
 			name: "without description",
@@ -56,7 +56,7 @@ func TestSummarizeToolUse_Read(t *testing.T) {
 		cwd  string
 		want string
 	}{
-		{name: "deep path shows last 2 segments", path: "/Users/maple/project/internal/parser/parser.go", cwd: "", want: "[Read] parser/parser.go"},
+		{name: "deep path preserves project root", path: "/Users/maple/project/internal/parser/parser.go", cwd: "", want: "[Read] project/…/parser/parser.go"},
 		{name: "single segment path", path: "file.txt", cwd: "", want: "[Read] file.txt"},
 		{name: "empty path shows question mark", path: "", cwd: "", want: "[Read] ?"},
 		{

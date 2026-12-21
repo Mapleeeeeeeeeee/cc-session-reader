@@ -5,6 +5,31 @@ Compares the input token cost of two scenarios after the Claude API prompt cache
 - **Scenario A**: Stay in the original session. The entire context is re-cached on the first API call.
 - **Scenario B**: Open a new session, inject compressed history via cc-session, then continue working.
 
+## Transcript token reduction
+
+The API evaluation counted the transcript text before a selected compaction boundary and the default `cc-session read <id> -max-lines 0` output at that same boundary. Both were counted with the Anthropic token counting API using `claude-opus-5-6` on 2026-12-22; `claude-opus-5-5` and `claude-sonnet-5-6` returned the same count for every file. The totals exclude session setup overhead and any output retrieved later with `expand`.
+
+| Evaluation sample | Original transcript tokens | Reader output tokens | Reduction |
+|-------------------|---------------------------:|------------------------:|----------:|
+| 13 baseline sessions | 2,802,924 | 834,972 | 70.2% |
+| 8 long sessions | 5,284,837 | 1,479,667 | 72.0% |
+| 21 sessions combined | 8,087,761 | 2,314,639 | 71.4% |
+
+The combined reduction is calculated from the token totals. Individual sessions ranged from 39.3% to 89.0%. The benchmark command below uses the live context recorded by Claude Code and includes the new session's setup overhead in `NewCtx`.
+
+### Local comparison before and after the output changes
+
+A separate sample covered 43 recent sessions with at least 20,000 original transcript tokens. Each session was measured at its first compaction boundary or at its end if it had never compacted. Both builds read the same frozen inputs and used local `cl100k_base` token counting. The groups below use the share of original transcript tokens in tool inputs and outputs.
+
+| Sample | Sessions | Tokens before | Tokens after | Median transcript reduction before | Median transcript reduction after |
+|--------|---------:|--------------:|-------------:|-----------------------------------:|----------------------------------:|
+| All sessions | 43 | 3,161,487 | 3,244,747 | 72.4% | 70.4% |
+| At least 75% tool I/O | 18 | 414,764 | 460,010 | 84.6% | 83.8% |
+| 25% to under 75% tool I/O | 17 | 844,202 | 882,216 | 66.4% | 64.4% |
+| Under 25% tool I/O | 8 | 1,902,521 | 1,902,521 | −0.01% | −0.01% |
+
+The output changes added 83,260 tokens across the sample. The eight sessions below 25% had slightly longer output than the original transcript text under either build.
+
 ## Quick Start
 
 ### 1. Measure your overhead (once)
@@ -19,8 +44,7 @@ Note the `Last turn context` value. This is your session overhead (system prompt
 
 ### 2. Run the benchmark
 
-The benchmark uses Anthropic's token counting API for the compressed history,
-so `ANTHROPIC_API_KEY` or `anthropic_api_key_file` must be configured.
+The benchmark sends the filtered history to Anthropic's token counting API without an additional redaction step. API counting requires `ANTHROPIC_API_KEY` or `anthropic_api_key_file`. Use `--no-api` to estimate tokens locally.
 
 ```bash
 cc-session benchmark --overhead <your-number>
@@ -37,7 +61,7 @@ All other parameters are derived automatically from your real session data.
 | `--min-kb` | 100 | Minimum JSONL file size in KB |
 | `--n` | 10 | Max successful session results to report |
 | `--no-api` | off | Skip the token counting API and estimate tokens from character counts (see [Offline token estimate](#offline-token-estimate---no-api)) |
-| `--model` | opus | Pricing and token-counting model: `opus` (`opus-5-5`), `opus-5`, `opus-4-8`, `opus-4-7`, `opus-4-6`, `sonnet` (`sonnet-5-5`), `sonnet-5`, `sonnet-4-6`, `haiku` (`haiku-5-5`), `fable` (`fable-5-2`), `fable-5-1`, or `fable-5` |
+| `--model` | opus | Pricing and token-counting model: `opus` (`opus-5-6`), `opus-5-5`, `opus-5`, `opus-4-8`, `opus-4-7`, `opus-4-6`, `sonnet` (`sonnet-5-6`), `sonnet-5-5`, `sonnet-5`, `sonnet-4-6`, `haiku` (`haiku-5-5`), `fable` (`fable-5-2`), `fable-5-1`, or `fable-5` |
 
 `cc-session stats <session-id> --overhead <your-number>` prints a Token Savings
 section that uses the same definition as the `Saved` column of the compression
@@ -76,7 +100,7 @@ warm-cache tables follow the same rule.
 
 From [Anthropic prompt caching docs](https://platform.claude.com/docs/en/build-with-claude/prompt-caching):
 
-| Bucket | API field | Rate (Opus 4.x) | Rate (Opus 5.5) |
+| Bucket | API field | Rate (Opus 4.x) | Rate (Opus 5.5, 5.6) |
 |--------|-----------|:-----------:|:-----------:|
 | Cache read | `cache_read_input_tokens` | $0.50/M (0.1× base) | $0.20/M (0.05× base) |
 | Cache write, 5-minute TTL | `cache_creation.ephemeral_5m_input_tokens` | $6.25/M (1.25× base) | $5.00/M (1.25× base) |
@@ -217,14 +241,14 @@ the historical one-shot `NewCtx × CacheWrite` behavior.
 `X` comes from transcript API usage and `C` comes from the Anthropic token
 counting API. The `--model` flag controls both pricing and the tokenizer used by
 the token counting API. Each alias maps to the model ID of the same version:
-`opus` is `opus-5-5` (`claude-opus-5-5`), `sonnet` is `sonnet-5-5`
-(`claude-sonnet-5-5`), `haiku` is `haiku-5-5` (`claude-haiku-5-5`), and `fable`
+`opus` is `opus-5-6` (`claude-opus-5-6`), `sonnet` is `sonnet-5-6`
+(`claude-sonnet-5-6`), `haiku` is `haiku-5-5` (`claude-haiku-5-5`), and `fable`
 is `fable-5-2` (`claude-fable-5-2`); every
 other alias is `claude-` followed by the alias (for example `opus-4-8` maps to
 `claude-opus-4-8`).
-Opus 5 and Opus 4.6, 4.7, and 4.8 use the same Opus pricing rates; Opus 5.5 has
-its own, lower rates (see the pricing table above).
-Sonnet 5.5 costs $2.00/M input, $0.10/M cache read, $2.50/M 5-minute cache write, $4.00/M 1-hour cache write, $10/M output.
+Opus 5 and Opus 4.6, 4.7, and 4.8 use the same Opus pricing rates; Opus 5.5 and
+5.6 have their own, lower rates (see the pricing table above).
+Sonnet 5.5 and 5.6 cost $2.00/M input, $0.10/M cache read, $2.50/M 5-minute cache write, $4.00/M 1-hour cache write, $10/M output.
 
 Fallback constants are used only for behavior that cannot be read directly from
 transcript usage, such as sparse tool I/O data.
@@ -246,7 +270,7 @@ to every modeled request: each call of a turn, and each setup request of
 Source: [Anthropic pricing, long context pricing](https://platform.claude.com/docs/en/about-claude/pricing#long-context-pricing).
 
 Cache read as a percentage of base input differs by model: Fable 5.2 and 5.1 use
-2.5%, Opus 5.5 and Sonnet 5.5 use 5%, and every other model, including Haiku 5.5
+2.5%, Opus 5.5, Opus 5.6, Sonnet 5.5 and Sonnet 5.6 use 5%, and every other model, including Haiku 5.5
 at both of its price levels, uses 10%. Cost-savings
 numbers are only directly comparable across rows using the same ratio.
 

@@ -130,7 +130,7 @@ func TestRunBenchmark_WhenSessionHasAPIUsage_ThenUsesTokenCountingAPIForNewConte
 	if countedText == "" {
 		t.Fatal("countTokensFn was not called")
 	}
-	wantCountModel := models.Opus55.ID
+	wantCountModel := models.Opus56.ID
 	if countModel != wantCountModel {
 		t.Fatalf("token counter model = %q, want %q", countModel, wantCountModel)
 	}
@@ -287,7 +287,7 @@ func TestRunBenchmark_GivenSonnetModel_ThenUsesSonnetTokenCounterModel(t *testin
 		t.Fatalf("runBenchmark returned error: %v", err)
 	}
 
-	wantCountModel := models.Sonnet55.ID
+	wantCountModel := models.Sonnet56.ID
 	if countModel != wantCountModel {
 		t.Fatalf("token counter model = %q, want %q", countModel, wantCountModel)
 	}

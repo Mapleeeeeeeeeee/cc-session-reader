@@ -225,7 +225,7 @@ func parseTranscriptLine(line []byte, toolCalls map[string]toolCallInfo, queuedM
 		toolResult := raw.toToolResult(toolCalls)
 		event.Kind = session.EventToolResult
 		event.Tool = &toolResult
-		if answer := extractUserAnswer(raw.Message.Blocks); answer != "" {
+		if answer := extractUserAnswer(raw.Message.Blocks, toolResult.RawName, raw.ToolUseResult); answer != "" {
 			event.User = &session.UserMessage{Text: answer, IsAnswer: true}
 		}
 		return event, true, nil

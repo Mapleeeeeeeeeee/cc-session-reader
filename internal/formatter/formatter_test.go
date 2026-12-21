@@ -1257,3 +1257,72 @@ func TestFormatReadEvents_GivenVerboseBash_WhenInjectCalls_ThenSkipsCollapse(t *
 		t.Fatalf("verbose-bash must render individual Bash lines\ngot:\n%s", got)
 	}
 }
+
+func TestFormatReadEvents_WhenAskUserQuestionAnswered_ThenCondensesDuplicateQuestionLines(t *testing.T) {
+	events := []session.Event{
+		{
+			Kind:      session.EventAssistantMessage,
+			Timestamp: "2026-05-28T00:00:00Z",
+			Assistant: &session.AssistantMessage{
+				ToolUses: []session.ToolUse{
+					{
+						ID:   "ask-1",
+						Name: session.ToolAskUserQuestion,
+						Input: session.ToolInput{Raw: map[string]any{
+							"questions": []any{map[string]any{"question": "Which option?"}},
+						}},
+					},
+				},
+			},
+		},
+		{
+			Kind:      session.EventToolResult,
+			Timestamp: "2026-05-28T00:00:01Z",
+			User:      &session.UserMessage{Text: "Q1: Which option? -> Option A", IsAnswer: true},
+			Tool:      &session.ToolResult{ToolUseID: "ask-1", Success: true, RawName: session.ToolAskUserQuestion},
+		},
+	}
+
+	var out bytes.Buffer
+	if err := FormatReadEvents(events, nil, 0, 0, FormatOptions{}, &out); err != nil {
+		t.Fatalf("FormatReadEvents returned error: %v", err)
+	}
+	got := out.String()
+	if !strings.Contains(got, "[AskUserQuestion#sk-1] (answered below)") {
+		t.Fatalf("expected condensed AskUserQuestion call marker, got:\n%s", got)
+	}
+	if !strings.Contains(got, "Q1: Which option? -> Option A") {
+		t.Fatalf("expected merged Q->A in user answer block, got:\n%s", got)
+	}
+}
+
+func TestFormatReadEvents_WhenBashFailsMultiLine_ThenRetainsADR004FailureDetails(t *testing.T) {
+	errBody := "FAIL src/app.test.ts\nAssertionError: expected 200 got 500\nat line 42"
+	events := []session.Event{
+		{
+			Kind:      session.EventAssistantMessage,
+			Timestamp: "2026-05-28T00:00:00Z",
+			Assistant: &session.AssistantMessage{
+				ToolUses: []session.ToolUse{
+					{ID: "bash-1", Name: session.ToolBash, Input: session.ToolInput{Raw: map[string]any{"command": "npm test"}}},
+				},
+			},
+		},
+		{
+			Kind:      session.EventToolResult,
+			Timestamp: "2026-05-28T00:00:01Z",
+			Tool:      &session.ToolResult{ToolUseID: "bash-1", Success: false, RawName: session.ToolBash, Text: errBody},
+		},
+	}
+
+	var out bytes.Buffer
+	if err := FormatReadEvents(events, nil, 0, 0, FormatOptions{}, &out); err != nil {
+		t.Fatalf("FormatReadEvents returned error: %v", err)
+	}
+	got := out.String()
+	for _, want := range []string{"FAILED:", "AssertionError: expected 200 got 500", "at line 42"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("ADR-004 failure output missing %q, got:\n%s", want, got)
+		}
+	}
+}

@@ -12,6 +12,13 @@ import (
 var userAnswerPrefixes = []string{
 	"User has answered your questions:",
 	"Your questions have been answered:",
+	"The user answered:",
+	"The user responded:",
+}
+
+var userAnswerBoilerplateTails = []string{
+	". You can now continue with these answers in mind.",
+	". Read the answers carefully — they may request clarification, changes, or that you not proceed — and follow what they actually say.",
 }
 
 // harnessMarkerFields are the top-level fields Claude Code stamps on user
@@ -473,14 +480,152 @@ func extractToolResultText(blocks []rawContentBlock) (string, string, bool) {
 	return "", "", false
 }
 
-func extractUserAnswer(blocks []rawContentBlock) string {
+func extractUserAnswer(blocks []rawContentBlock, toolName string, rawToolUseResult json.RawMessage) string {
 	text, _, _ := extractToolResultText(blocks)
+	matchedPrefix := ""
 	for _, prefix := range userAnswerPrefixes {
 		if strings.HasPrefix(text, prefix) {
-			return text
+			matchedPrefix = prefix
+			break
 		}
 	}
-	return ""
+	// Link AskUserQuestion results by tool_use_id so custom answers/notes stay
+	// recognized even if wrapper wording changes; declines/errors remain tool results.
+	isLinkedQuestion := toolName == session.ToolAskUserQuestion
+	if matchedPrefix == "" && !isLinkedQuestion {
+		return ""
+	}
+	if isLinkedQuestion && (strings.HasPrefix(text, "The user did not answer") || strings.HasPrefix(text, "The user doesn't want to proceed") || strings.HasPrefix(text, "<tool_use_error>")) {
+		return ""
+	}
+	if formatted := formatStructuredAskUserResult(rawToolUseResult); formatted != "" {
+		return formatted
+	}
+	if matchedPrefix == "" {
+		return ""
+	}
+	return formatTextAskUserAnswer(text, matchedPrefix)
+}
+
+type askUserResultPayload struct {
+	Questions []struct {
+		Question string `json:"question"`
+	} `json:"questions"`
+	Answers     map[string]string `json:"answers"`
+	Annotations map[string]struct {
+		Notes string `json:"notes"`
+	} `json:"annotations"`
+}
+
+func formatStructuredAskUserResult(raw json.RawMessage) string {
+	if len(raw) == 0 || raw[0] != '{' {
+		return ""
+	}
+	var p askUserResultPayload
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return ""
+	}
+	if len(p.Answers) == 0 && len(p.Annotations) == 0 {
+		return ""
+	}
+	var lines []string
+	seen := map[string]bool{}
+	for i, q := range p.Questions {
+		seen[q.Question] = true
+		ans := strings.TrimSpace(p.Answers[q.Question])
+		note := strings.TrimSpace(p.Annotations[q.Question].Notes)
+		if ans == "" && note == "" {
+			continue
+		}
+		if ans == "" {
+			ans = "(未選選項)"
+		}
+		if note != "" {
+			lines = append(lines, fmt.Sprintf("Q%d: %s -> %s (note: %s)", i+1, q.Question, ans, note))
+		} else {
+			lines = append(lines, fmt.Sprintf("Q%d: %s -> %s", i+1, q.Question, ans))
+		}
+	}
+	for q, ans := range p.Answers {
+		if seen[q] {
+			continue
+		}
+		note := strings.TrimSpace(p.Annotations[q].Notes)
+		if note != "" {
+			lines = append(lines, fmt.Sprintf("%s -> %s (note: %s)", q, strings.TrimSpace(ans), note))
+		} else {
+			lines = append(lines, fmt.Sprintf("%s -> %s", q, strings.TrimSpace(ans)))
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+func formatTextAskUserAnswer(text string, prefix string) string {
+	body := strings.TrimSpace(strings.TrimPrefix(text, prefix))
+	for _, tail := range userAnswerBoilerplateTails {
+		body = strings.TrimSuffix(body, tail)
+	}
+	body = strings.TrimSpace(body)
+	if prefix == "The user responded:" {
+		return body
+	}
+	pairs := parseQuotedQAPairs(body)
+	if len(pairs) > 0 {
+		var lines []string
+		for i, qa := range pairs {
+			lines = append(lines, fmt.Sprintf("Q%d: %s -> %s", i+1, qa[0], qa[1]))
+		}
+		return strings.Join(lines, "\n")
+	}
+	return body
+}
+
+func parseQuotedQAPairs(body string) [][2]string {
+	var pairs [][2]string
+	i := 0
+	for i < len(body) {
+		for i < len(body) && (body[i] == ' ' || body[i] == ',' || body[i] == '\n') {
+			i++
+		}
+		if i >= len(body) || body[i] != '"' {
+			return nil
+		}
+		q, next, ok := readQuotedSegment(body, i)
+		if !ok || next+1 >= len(body) || body[next] != '=' || body[next+1] != '"' {
+			return nil
+		}
+		a, afterA, ok := readQuotedSegment(body, next+1)
+		if !ok {
+			return nil
+		}
+		pairs = append(pairs, [2]string{q, a})
+		i = afterA
+	}
+	return pairs
+}
+
+func readQuotedSegment(s string, start int) (string, int, bool) {
+	if start >= len(s) || s[start] != '"' {
+		return "", start, false
+	}
+	var b strings.Builder
+	i := start + 1
+	for i < len(s) {
+		if s[i] == '\\' && i+1 < len(s) {
+			b.WriteByte(s[i+1])
+			i += 2
+			continue
+		}
+		if s[i] == '"' {
+			rest := s[i+1:]
+			if rest == "" || strings.HasPrefix(rest, "=") || strings.HasPrefix(rest, ",") {
+				return b.String(), i + 1, true
+			}
+		}
+		b.WriteByte(s[i])
+		i++
+	}
+	return "", start, false
 }
 
 func (e rawEntry) extractAllText() string {
