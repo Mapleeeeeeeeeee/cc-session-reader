@@ -16,7 +16,7 @@
 
 Token 節省幅度視 session 組成而定。本機量測 43 場，工具 I/O 占原始 token 至少 75% 的 18 場，節省比例中位數為 **84%**。占 25% 到未滿 75% 的 17 場，中位數為 **64%**。占比低於 25% 的 8 場幾乎沒有縮減，因為對話文字和寫在訊息裡的長篇計畫會保留原文。
 
-另一批 21 場 Claude Code 對話用 Anthropic API 的 Claude Opus 5.5 計數，精簡輸出合計比原始紀錄**少用 71% 的 token**，各場節省 **39% 至 89%**。 [量測方式](docs/benchmark.md#transcript-token-reduction)
+另一批 21 場 Claude Code 對話用 Anthropic API 的 Claude Opus 5.6 計數，精簡輸出合計比原始紀錄**少用 71% 的 token**，各場節省 **39% 至 89%**。 [量測方式](docs/benchmark.md#transcript-token-reduction)
 
 ## 安裝
 
