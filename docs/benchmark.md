@@ -61,7 +61,7 @@ All other parameters are derived automatically from your real session data.
 | `--min-kb` | 100 | Minimum JSONL file size in KB |
 | `--n` | 10 | Max successful session results to report |
 | `--no-api` | off | Skip the token counting API and estimate tokens from character counts (see [Offline token estimate](#offline-token-estimate---no-api)) |
-| `--model` | opus | Pricing and token-counting model: `opus` (`opus-5-5`), `opus-5`, `opus-4-8`, `opus-4-7`, `opus-4-6`, `sonnet` (`sonnet-5-5`), `sonnet-5`, `sonnet-4-6`, `haiku` (`haiku-5-5`), `fable` (`fable-5-2`), `fable-5-1`, or `fable-5` |
+| `--model` | opus | Pricing and token-counting model: `opus` (`opus-5-6`), `opus-5-5`, `opus-5`, `opus-4-8`, `opus-4-7`, `opus-4-6`, `sonnet` (`sonnet-5-6`), `sonnet-5-5`, `sonnet-5`, `sonnet-4-6`, `haiku` (`haiku-5-5`), `fable` (`fable-5-2`), `fable-5-1`, or `fable-5` |
 
 `cc-session stats <session-id> --overhead <your-number>` prints a Token Savings
 section that uses the same definition as the `Saved` column of the compression
@@ -100,7 +100,7 @@ warm-cache tables follow the same rule.
 
 From [Anthropic prompt caching docs](https://platform.claude.com/docs/en/build-with-claude/prompt-caching):
 
-| Bucket | API field | Rate (Opus 4.x) | Rate (Opus 5.5) |
+| Bucket | API field | Rate (Opus 4.x) | Rate (Opus 5.5, 5.6) |
 |--------|-----------|:-----------:|:-----------:|
 | Cache read | `cache_read_input_tokens` | $0.50/M (0.1× base) | $0.20/M (0.05× base) |
 | Cache write, 5-minute TTL | `cache_creation.ephemeral_5m_input_tokens` | $6.25/M (1.25× base) | $5.00/M (1.25× base) |
@@ -241,14 +241,14 @@ the historical one-shot `NewCtx × CacheWrite` behavior.
 `X` comes from transcript API usage and `C` comes from the Anthropic token
 counting API. The `--model` flag controls both pricing and the tokenizer used by
 the token counting API. Each alias maps to the model ID of the same version:
-`opus` is `opus-5-5` (`claude-opus-5-5`), `sonnet` is `sonnet-5-5`
-(`claude-sonnet-5-5`), `haiku` is `haiku-5-5` (`claude-haiku-5-5`), and `fable`
+`opus` is `opus-5-6` (`claude-opus-5-6`), `sonnet` is `sonnet-5-6`
+(`claude-sonnet-5-6`), `haiku` is `haiku-5-5` (`claude-haiku-5-5`), and `fable`
 is `fable-5-2` (`claude-fable-5-2`); every
 other alias is `claude-` followed by the alias (for example `opus-4-8` maps to
 `claude-opus-4-8`).
-Opus 5 and Opus 4.6, 4.7, and 4.8 use the same Opus pricing rates; Opus 5.5 has
-its own, lower rates (see the pricing table above).
-Sonnet 5.5 costs $2.00/M input, $0.10/M cache read, $2.50/M 5-minute cache write, $4.00/M 1-hour cache write, $10/M output.
+Opus 5 and Opus 4.6, 4.7, and 4.8 use the same Opus pricing rates; Opus 5.5 and
+5.6 have their own, lower rates (see the pricing table above).
+Sonnet 5.5 and 5.6 cost $2.00/M input, $0.10/M cache read, $2.50/M 5-minute cache write, $4.00/M 1-hour cache write, $10/M output.
 
 Fallback constants are used only for behavior that cannot be read directly from
 transcript usage, such as sparse tool I/O data.
@@ -270,7 +270,7 @@ to every modeled request: each call of a turn, and each setup request of
 Source: [Anthropic pricing, long context pricing](https://platform.claude.com/docs/en/about-claude/pricing#long-context-pricing).
 
 Cache read as a percentage of base input differs by model: Fable 5.2 and 5.1 use
-2.5%, Opus 5.5 and Sonnet 5.5 use 5%, and every other model, including Haiku 5.5
+2.5%, Opus 5.5, Opus 5.6, Sonnet 5.5 and Sonnet 5.6 use 5%, and every other model, including Haiku 5.5
 at both of its price levels, uses 10%. Cost-savings
 numbers are only directly comparable across rows using the same ratio.
 

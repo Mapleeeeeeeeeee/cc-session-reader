@@ -32,7 +32,7 @@ const LongPromptThreshold = 100_000
 
 // Model describes one Claude model.
 type Model struct {
-	Name    string // canonical alias, e.g. "opus-5-5"
+	Name    string // canonical alias, e.g. "opus-5-6"
 	Family  string // family alias when this is the newest in its family, e.g. "opus"; "" otherwise
 	ID      string // Anthropic API model ID
 	Pricing Pricing
@@ -62,7 +62,8 @@ func (m Model) Alias() string {
 
 // Cache read is billed at a different share of base input depending on the
 // model (Anthropic pricing docs): 0.025x for Fable 5.2 and 5.1, 0.05x for
-// Opus 5.5 and Sonnet 5.5, and 0.1x for every other model, Haiku 5.5 included
+// Opus 5.6, Opus 5.5, Sonnet 5.6 and Sonnet 5.5, and 0.1x for every other
+// model, Haiku 5.5 included
 // at both of its price levels. Cost-savings numbers
 // are therefore only directly comparable between models in the same group.
 // Cache write is the same share of base input for every model: 1.25x with the
@@ -72,7 +73,9 @@ func (m Model) Alias() string {
 var pricingOpusStandard = Pricing{CachedRead: 0.50, CacheWrite5m: 6.25, CacheWrite1h: 10.00, BaseInput: 5.00}
 
 var (
-	Sonnet55 = Model{Name: "sonnet-5-5", Family: "sonnet", ID: "claude-sonnet-5-5",
+	Sonnet56 = Model{Name: "sonnet-5-6", Family: "sonnet", ID: "claude-sonnet-5-6",
+		Pricing: Pricing{CachedRead: 0.10, CacheWrite5m: 2.50, CacheWrite1h: 4.00, BaseInput: 2.00}}
+	Sonnet55 = Model{Name: "sonnet-5-5", ID: "claude-sonnet-5-5",
 		Pricing: Pricing{CachedRead: 0.10, CacheWrite5m: 2.50, CacheWrite1h: 4.00, BaseInput: 2.00}}
 	Sonnet5 = Model{Name: "sonnet-5", ID: "claude-sonnet-5",
 		Pricing: Pricing{CachedRead: 0.20, CacheWrite5m: 2.50, CacheWrite1h: 4.00, BaseInput: 2.00}}
@@ -83,7 +86,9 @@ var (
 		Pricing:           Pricing{CachedRead: 0.01, CacheWrite5m: 0.125, CacheWrite1h: 0.20, BaseInput: 0.10},
 		LongPromptPricing: &Pricing{CachedRead: 0.05, CacheWrite5m: 0.625, CacheWrite1h: 1.00, BaseInput: 0.50}}
 
-	Opus55 = Model{Name: "opus-5-5", Family: "opus", ID: "claude-opus-5-5",
+	Opus56 = Model{Name: "opus-5-6", Family: "opus", ID: "claude-opus-5-6",
+		Pricing: Pricing{CachedRead: 0.20, CacheWrite5m: 5.00, CacheWrite1h: 8.00, BaseInput: 4.00}}
+	Opus55 = Model{Name: "opus-5-5", ID: "claude-opus-5-5",
 		Pricing: Pricing{CachedRead: 0.20, CacheWrite5m: 5.00, CacheWrite1h: 8.00, BaseInput: 4.00}}
 	Opus5  = Model{Name: "opus-5", ID: "claude-opus-5", Pricing: pricingOpusStandard}
 	Opus48 = Model{Name: "opus-4-8", ID: "claude-opus-4-8", Pricing: pricingOpusStandard}
@@ -99,15 +104,15 @@ var (
 )
 
 // DefaultBenchmark is the model `cc-session benchmark` uses without --model.
-var DefaultBenchmark = Opus55
+var DefaultBenchmark = Opus56
 
 // DefaultCountTokens is the model used for count_tokens when none is given.
-var DefaultCountTokens = Sonnet55
+var DefaultCountTokens = Sonnet56
 
 // registry lists every known model, in the order aliases are shown to users.
 var registry = []Model{
-	Opus55, Opus5, Opus48, Opus47, Opus46,
-	Sonnet55, Sonnet5, Sonnet46,
+	Opus56, Opus55, Opus5, Opus48, Opus47, Opus46,
+	Sonnet56, Sonnet55, Sonnet5, Sonnet46,
 	Haiku55,
 	Fable52, Fable51, Fable5,
 }
@@ -136,7 +141,7 @@ func Resolve(alias string) (Model, error) {
 }
 
 // Usage renders the accepted aliases for flag help, e.g.
-// "opus (opus-5-5), opus-4-8, ..., sonnet (sonnet-5-5), ...".
+// "opus (opus-5-6), opus-5-5, ..., sonnet (sonnet-5-6), ...".
 func Usage() string {
 	parts := make([]string, 0, len(registry))
 	for _, m := range registry {
